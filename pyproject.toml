@@ -1,0 +1,15 @@
+[project]
+name = "rag"
+version = "0.1.0"
+description = "RAG against the machine"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["fire", "pydantic", "tqdm"]
+
+[dependency-groups]
+dev = ["flake8>=7.0,<7.2", "mypy", "pytest"]
+
+
+[[tool.mypy.overrides]]
+module = ["fire.*", "pydantic.*"]
+ignore_missing_imports = true

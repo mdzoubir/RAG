@@ -4,17 +4,9 @@ from collections import Counter
 p = 'data/raw/vllm-0.10.1/docs/features/lora.md'
 q = "What HTTP endpoint is used to dynamically load a LoRA adapter in vLLM?"
 
-def chunk_text(text, max_size=2000):
-    chunks = []
-    start = 0
-    while start < len(text):
-        end = min(start + max_size, len(text))
-        chunks.append((start, end, text[start:end]))
-        start = end
-    return chunks
 
 def tokenize(s):
-    return re.findall(r"[a-z0-9_]+", s.lower())
+    return re.findall("[a-z0-9_]+", s.lower())
 
 
 text = open(p, encoding='utf-8').read()
