@@ -1,18 +1,16 @@
-from pathlib import Path
+# from pathlib import Path
 from collections import Counter
+from typing import List
 
-import fire
+# import fire
 import os
 import json
 import statistics
 
-from src.chunker import find_headings
-
-def hello():
-    return "RAG is alive"
+from src.chunker import find_headings, split_sections
 
 
-def list_files_walk(start_path: str):
+def list_files_walk(start_path: str) -> List[str]:
     paths = []
     for root, dirs, files in os.walk(start_path):
         for file in files:
@@ -20,7 +18,7 @@ def list_files_walk(start_path: str):
     return paths
 
 
-def analyze_dataset(path):
+def analyze_dataset(path: str) -> None:
     with open(path, "r") as file:
         data = json.load(file)
     extensions = []
@@ -33,11 +31,13 @@ def analyze_dataset(path):
             extensions.append(os.path.splitext(file_path)[1])
             folders.append(file_path.split("/")[3])
             spans.append(
-                source["last_character_index"] - source["first_character_index"]
+                source["last_character_index"] -
+                source["first_character_index"]
             )
     print(Counter(extensions))
     print(Counter(folders))
-    print("span min/media/max:", min(spans), statistics.median(spans), max(spans))
+    print("span min/media/max:", min(spans),
+          statistics.median(spans), max(spans))
 #
 # if __name__ == "__main__":
 #     # fire.Fire({"hello": hello})
@@ -55,4 +55,5 @@ if __name__ == "__main__":
     path = "data/raw/vllm-0.10.1/docs/features/lora.md"
     with open(path, 'r', encoding='utf-8') as f:
         text = f.read()
-    print(find_headings(text))
+    print("find heading", find_headings(text))
+    print("split section", split_sections(text))
