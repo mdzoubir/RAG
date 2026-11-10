@@ -11,5 +11,5 @@ dev = ["flake8>=7.0,<7.2", "mypy", "pytest"]
 
 
 [[tool.mypy.overrides]]
-module = ["fire.*", "pydantic.*"]
+module = ["fire.*", "pydantic.*", "tqdm.*"]
 ignore_missing_imports = true

@@ -7,38 +7,9 @@ import os
 import json
 import statistics
 
-from src.chunker import find_headings, split_sections
+from src.chunker import find_headings, find_python_boundaries, split_sections
+from src.indexer import build_corpus, list_files, tokenizer
 
-
-def list_files_walk(start_path: str) -> List[str]:
-    paths = []
-    for root, dirs, files in os.walk(start_path):
-        for file in files:
-            paths.append(f"{root}/{file}")
-    return paths
-
-
-def analyze_dataset(path: str) -> None:
-    with open(path, "r") as file:
-        data = json.load(file)
-    extensions = []
-    folders = []
-    spans = []
-
-    for question in data["rag_questions"]:
-        for source in question["sources"]:
-            file_path = source["file_path"]
-            extensions.append(os.path.splitext(file_path)[1])
-            folders.append(file_path.split("/")[3])
-            spans.append(
-                source["last_character_index"] -
-                source["first_character_index"]
-            )
-    print(Counter(extensions))
-    print(Counter(folders))
-    print("span min/media/max:", min(spans),
-          statistics.median(spans), max(spans))
-#
 # if __name__ == "__main__":
 #     # fire.Fire({"hello": hello})
 #     files = list_files_walk("./data/datasets")
@@ -52,8 +23,12 @@ if __name__ == "__main__":
     # print("CODE")
     # analyze_dataset("data/datasets/AnsweredQuestions/dataset_code_public.json")
     # print("Testing the offsets return")
-    path = "data/raw/vllm-0.10.1/docs/features/lora.md"
+    # path = "data/raw/vllm-0.10.1/docs/features/lora.md"
+    path = "./data/raw/vllm-0.10.1/examples/offline_inference/async_llm_streaming.py"
     with open(path, 'r', encoding='utf-8') as f:
         text = f.read()
-    print("find heading", find_headings(text))
-    print("split section", split_sections(text))
+    print(tokenizer(text))
+    # print("find heading", find_headings(text))
+    # print("split section", split_sections(path, text))
+    # print("python chunker", find_python_boundaries(text))
+    # build_corpus("./data/raw/vllm-0.10.1/")
