@@ -1,10 +1,11 @@
+from collections import Counter
 import os
 import re
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 from tqdm import tqdm
 
 from src.chunker import chunk_text
-from src.models import MinimalSource
+from src.models import BM25Index, MinimalSource
 
 
 def list_files(directory_name: str) -> List[str]:
@@ -48,3 +49,27 @@ def tokenizer(text: str) -> List[str]:
             if pl != whole:
                 tokens.append(pl)
     return tokens
+
+
+def build_index(root: str, max_size: int = 2000
+                ) -> BM25Index:
+    chunks = build_corpus(root, max_size)
+    sources: List[MinimalSource] = []
+    doc_len = []
+    postings: Dict = {}
+    for chunk_id, (source, text) in enumerate(chunks):
+        tokens = tokenizer(text)
+        sources.append(source)
+        doc_len.append(len(tokens))
+        freqs = Counter(tokens)
+        for term, freq in freqs.items():
+            postings.setdefault(term, []).append((chunk_id, freq))
+    n_chunks = len(sources)
+    avgdl = (sum(doc_len) / n_chunks) if n_chunks != 0 else 0
+    return BM25Index(
+        sources=sources,
+        doc_len=doc_len,
+        postings=postings,
+        n_chunks=n_chunks,
+        avgdl=avgdl
+    )

@@ -1,7 +1,7 @@
 """Pydantic data models exchanged between the RAG pipeline stages."""
 
 import uuid
-from typing import List, Union
+from typing import Dict, List, Tuple, Union
 from pydantic import BaseModel, Field
 
 
@@ -11,6 +11,15 @@ class MinimalSource(BaseModel):
     file_path: str
     first_character_index: int
     last_character_index: int
+
+
+class BM25Index(BaseModel):
+    """The persisted BM25 index: inverted index plus length statistics."""
+    sources: List[MinimalSource]
+    postings: Dict[str, List[Tuple[int, int]]]
+    doc_len: List[int]
+    avgdl: float
+    n_chunks: int
 
 
 class UnansweredQuestion(BaseModel):
