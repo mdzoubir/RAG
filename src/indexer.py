@@ -73,3 +73,21 @@ def build_index(root: str, max_size: int = 2000
         n_chunks=n_chunks,
         avgdl=avgdl
     )
+
+
+def save_index(index: BM25Index, out_dir: str = "data/processed") -> str:
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, "index.json")
+    with open(path, 'w', encoding="utf-8") as f:
+        f.write(index.model_dump_json())
+    return path
+
+
+def load_index(out_dir: str = "data/processed") -> Optional[BM25Index]:
+    try:
+        path = os.path.join(out_dir, "index.json")
+        with open(path, 'r', encoding="utf-8") as f:
+            data = f.read()
+        return BM25Index.model_validate_json(data)
+    except Exception:
+        return None
