@@ -65,7 +65,7 @@ def build_index(root: str, max_size: int = 2000
         for term, freq in freqs.items():
             postings.setdefault(term, []).append((chunk_id, freq))
     n_chunks = len(sources)
-    avgdl = (sum(doc_len) / n_chunks) if n_chunks != 0 else 0
+    avgdl = (sum(doc_len) / n_chunks) if n_chunks != 0 else 1
     return BM25Index(
         sources=sources,
         doc_len=doc_len,
