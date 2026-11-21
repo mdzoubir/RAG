@@ -1,7 +1,20 @@
-from typing import Dict, Set
+from typing import Dict, List, Set, Tuple
 import math
 
-from src.models import BM25Index
+from src.indexer import tokenizer
+from src.models import BM25Index, MinimalSource
+
+
+def retrieve(index: BM25Index, query: str,
+             top_k: int = 5,
+             k1: float = 1.5, b: float = 0.75
+             ) -> List[Tuple[MinimalSource, float]]:
+    query_tokens = set(tokenizer(query))
+    scores = bm25_scores(index, query_tokens, k1, b)
+    sorted_scores = sorted(
+        scores.items(), key=lambda i: i[1], reverse=True)[:top_k]
+    return [(index.sources[chunk_id], score)
+            for chunk_id, score in sorted_scores]
 
 
 def bm25_scores(

@@ -30,7 +30,7 @@ def build_corpus(
         ) -> List[Tuple[MinimalSource, str]]:
     files = list_files(root)
     chunks = []
-    for file in tqdm(files, desc="indexing"):
+    for file in tqdm(files, desc="Chunking", unit=" file"):
         text = read_file(file)
         if text is None:
             continue
@@ -57,7 +57,12 @@ def build_index(root: str, max_size: int = 2000
     sources: List[MinimalSource] = []
     doc_len = []
     postings: Dict = {}
-    for chunk_id, (source, text) in enumerate(chunks):
+    for chunk_id, (source, text) in tqdm(
+            enumerate(chunks),
+            total=len(chunks),
+            desc="Tokenizing",
+            unit=" chunk"
+    ):
         tokens = tokenizer(text)
         sources.append(source)
         doc_len.append(len(tokens))
