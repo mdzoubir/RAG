@@ -48,4 +48,17 @@ coverage.xml
 
 # Sphinx documentation
 docs/_build/
+
+# Virtual environment (uv)
+.venv/
+
+# Type-checker cache
+.mypy_cache/
+
+# Provided corpus, datasets, and generated index/output (not pushed)
+/data/
+
+# Provided grader binary — never imported, never pushed
+/moulinette
+/moulinette-ubuntu
    
