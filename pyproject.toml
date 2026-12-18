@@ -4,12 +4,19 @@ version = "0.1.0"
 description = "RAG against the machine"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["fire", "pydantic", "tqdm"]
+dependencies = [
+    "accelerate>=1.15.0",
+    "fire",
+    "pydantic",
+    "torch>=2.14.1",
+    "tqdm",
+    "transformers>=4.51.0",
+]
 
 [dependency-groups]
 dev = ["flake8>=7.0,<7.2", "mypy", "pytest"]
 
 
 [[tool.mypy.overrides]]
-module = ["fire.*", "pydantic.*", "tqdm.*"]
+module = ["fire.*", "pydantic.*", "tqdm.*", "transformers.*", "torch.*"]
 ignore_missing_imports = true
