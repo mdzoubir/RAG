@@ -7,31 +7,53 @@ import ast
 def chunk_text(
         file_path: str, content: str, max_size: int = 2000
 ) -> List[Tuple[MinimalSource, str]]:
+    if not content:
+        return []
+    if file_path.endswith(".py"):
+        boundaries = _find_python_boundaries(content)
+    else:
+        boundaries = _find_md_boundaries(content)
+    if not boundaries or boundaries[0] != 0:
+        boundaries.insert(0, 0)
+    boundaries.append(len(content))
+
     chunks = []
-    for start, end in split_sections(file_path, content, max_size):
-        source = MinimalSource(
-                file_path=file_path,
-                first_character_index=start,
-                last_character_index=end)
-        chunks.append((source, content[start:end]))
+    for start, end in zip(boundaries, boundaries[1:]):
+        pos = start
+        while pos < end:
+            cut = min(pos + max_size, end)
+            if cut < end:
+                nl = content.rfind("\n", pos, cut)
+                if nl > pos:
+                    cut = nl + 1
+            if content[pos:cut].strip():
+                chunks.append((
+                    MinimalSource(
+                        file_path=file_path,
+                        first_character_index=pos,
+                        last_character_index=cut
+                    ),
+                    content[pos:cut]
+                ))
+            pos = cut
     return chunks
 
 
-def find_headings(text: str) -> List[int]:
-    lines = text.splitlines(keepends=True)
+def _find_md_boundaries(text: str) -> List[int]:
     offsets = []
     index = 0
     in_code = False
-    for line in lines:
+    for line in text.splitlines(keepends=True):
         if line.lstrip().startswith("```"):
             in_code = not in_code
-        if not in_code and line.startswith("#"):
+        elif not in_code and line.lstrip().startswith(
+                ("# ", "## ", "### ", "#### ", "##### ", "###### ")):
             offsets.append(index)
         index += len(line)
     return offsets
 
 
-def find_python_boundaries(text: str) -> List[int]:
+def _find_python_boundaries(text: str) -> List[int]:
     try:
         tree = ast.parse(text)
     except SyntaxError:
@@ -48,36 +70,3 @@ def find_python_boundaries(text: str) -> List[int]:
         ):
             offsets.append(line_starts[item.lineno - 1])
     return offsets
-
-
-def split_range(text: str, start: int, end: int,
-                max_size: int = 2000) -> List[Tuple[int, int]]:
-    pieces = []
-    pos = start
-    while end - pos > max_size:
-        nl = text.rfind("\n", pos, pos + max_size)
-        cut = nl + 1 if nl > pos else pos + max_size
-        pieces.append((pos, cut))
-        pos = cut
-    pieces.append((pos, end))
-    return pieces
-
-
-def split_sections(
-        file_path: str, text: str, max_size: int = 2000
-) -> List[Tuple[int, int]]:
-    if not text:
-        return []
-    if file_path.endswith(".py"):
-        boundaries = find_python_boundaries(text)
-    else:
-        boundaries = find_headings(text)
-    if not boundaries or boundaries[0] != 0:
-        boundaries.insert(0, 0)
-    boundaries.append(len(text))
-
-    sections = []
-    for i in range(len(boundaries) - 1):
-        sections += split_range(
-            text, boundaries[i], boundaries[i + 1], max_size)
-    return sections

@@ -7,6 +7,9 @@ from tqdm import tqdm
 from src.chunker import chunk_text
 from src.models import BM25Index, MinimalSource
 
+WORD_REGEX = r"[A-Za-z0-9]+"
+PART_REGEX = r"[A-Z]+(?![a-z])|[A-Z][a-z]+|[a-z]+|[0-9]+"
+
 
 def list_files(directory_name: str) -> List[str]:
     paths = []
@@ -17,12 +20,12 @@ def list_files(directory_name: str) -> List[str]:
     return paths
 
 
-def read_file(file_path: str) -> Optional[str]:
-    try:
-        with open(file_path, 'r', encoding="utf-8") as f:
-            return f.read()
-    except Exception:
-        return None
+# def read_file(file_path: str) -> Optional[str]:
+#     try:
+#         with open(file_path, 'r', encoding="utf-8") as f:
+#             return f.read()
+#     except Exception:
+#         return None
 
 
 def build_corpus(
@@ -31,8 +34,10 @@ def build_corpus(
     files = list_files(root)
     chunks = []
     for file in tqdm(files, desc="Chunking", unit=" file"):
-        text = read_file(file)
-        if text is None:
+        try:
+            with open(file, 'r', encoding="utf-8") as f:
+                text = f.read()
+        except Exception:
             continue
         chunks += chunk_text(file, text, max_size)
     return chunks
@@ -40,10 +45,12 @@ def build_corpus(
 
 def tokenizer(text: str) -> List[str]:
     tokens = []
-    for word in re.findall(r'[A-Za-z0-9]+', text):
+    words = re.findall(WORD_REGEX, text)
+
+    for word in words:
         whole = word.lower()
         tokens.append(whole)
-        parts = re.findall(r'[A-Z]+(?![a-z])|[A-Z][a-z]+|[a-z]+|[0-9]+', word)
+        parts = re.findall(PART_REGEX, word)
         for p in parts:
             pl = p.lower()
             if pl != whole:
@@ -70,7 +77,7 @@ def build_index(root: str, max_size: int = 2000
         for term, freq in freqs.items():
             postings.setdefault(term, []).append((chunk_id, freq))
     n_chunks = len(sources)
-    avgdl = (sum(doc_len) / n_chunks) if n_chunks != 0 else 1
+    avgdl = sum(doc_len) / n_chunks if n_chunks != 0 else 1
     return BM25Index(
         sources=sources,
         doc_len=doc_len,
@@ -89,8 +96,8 @@ def save_index(index: BM25Index, out_dir: str = "data/processed") -> str:
 
 
 def load_index(out_dir: str = "data/processed") -> Optional[BM25Index]:
+    path = os.path.join(out_dir, "chunks.json")
     try:
-        path = os.path.join(out_dir, "chunks.json")
         with open(path, 'r', encoding="utf-8") as f:
             data = f.read()
         return BM25Index.model_validate_json(data)

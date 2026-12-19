@@ -1,5 +1,8 @@
 .vscode/
+venv/
+.venv/
 data/
 docs/
 src/__pycache__/
 moulinette*
+.mypy_cache/
