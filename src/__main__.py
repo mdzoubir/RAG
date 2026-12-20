@@ -15,7 +15,6 @@ from src.models import (
     StudentSearchResults,
 )
 from src.retriever import retrieve
-from src.generator import AnswerGenerator
 
 
 def _get_index(out_dir: str = "data/processed") -> BM25Index:
@@ -101,16 +100,6 @@ def search_dataset(
     print(f"Saved student_search_results to {out_path}")
 
 
-def answer(query: str, k: int = 5, index_dir: str = "data/processed") -> None:
-    if k < 0:
-        raise ValueError("k must be >= 0")
-    if k == 0 or not str(query).strip():
-        return
-    bm25_index = _get_index(index_dir)
-    sources = [src for src in retrieve(bm25_index, str(query), k)]
-    print(AnswerGenerator().generate(str(query), sources))
-
-
 if __name__ == "__main__":
     try:
         fire.Fire(
@@ -118,7 +107,6 @@ if __name__ == "__main__":
                 "index": index,
                 "search": search,
                 "search_dataset": search_dataset,
-                "answer": answer
             }
         )
     except Exception as e:
