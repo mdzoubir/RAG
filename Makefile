@@ -1,3 +1,6 @@
+QUESTION = How to configure the OpenAI server?
+K = 5
+
 install:
 	uv sync
 
@@ -9,6 +12,9 @@ debug:
 
 index:
 	uv run python -m src index
+
+search: index
+	uv run python -m src search "$(QUESTION)" --k $(K)
 
 clean:
 	rm -rf .venv

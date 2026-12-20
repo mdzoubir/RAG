@@ -20,14 +20,6 @@ def list_files(directory_name: str) -> List[str]:
     return paths
 
 
-# def read_file(file_path: str) -> Optional[str]:
-#     try:
-#         with open(file_path, 'r', encoding="utf-8") as f:
-#             return f.read()
-#     except Exception:
-#         return None
-
-
 def build_corpus(
         root: str, max_size: int = 2000
         ) -> List[Tuple[MinimalSource, str]]:
@@ -62,8 +54,8 @@ def build_index(root: str, max_size: int = 2000
                 ) -> BM25Index:
     chunks = build_corpus(root, max_size)
     sources: List[MinimalSource] = []
-    doc_len = []
-    postings: Dict = {}
+    doc_lens = []
+    term_freqs: Dict = {}
     for chunk_id, (source, text) in tqdm(
             enumerate(chunks),
             total=len(chunks),
@@ -72,16 +64,19 @@ def build_index(root: str, max_size: int = 2000
     ):
         tokens = tokenizer(text)
         sources.append(source)
-        doc_len.append(len(tokens))
+        doc_lens.append(len(tokens))
         freqs = Counter(tokens)
         for term, freq in freqs.items():
-            postings.setdefault(term, []).append((chunk_id, freq))
+            if term not in term_freqs:
+                term_freqs[term] = []
+            term_freqs[term].append((chunk_id, freq))
+
     n_chunks = len(sources)
-    avgdl = sum(doc_len) / n_chunks if n_chunks != 0 else 1
+    avgdl = sum(doc_lens) / n_chunks if n_chunks != 0 else 1
     return BM25Index(
         sources=sources,
-        doc_len=doc_len,
-        postings=postings,
+        doc_lens=doc_lens,
+        term_freqs=term_freqs,
         n_chunks=n_chunks,
         avgdl=avgdl
     )

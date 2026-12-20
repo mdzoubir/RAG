@@ -16,8 +16,8 @@ class MinimalSource(BaseModel):
 class BM25Index(BaseModel):
     """The persisted BM25 index: inverted index plus length statistics."""
     sources: List[MinimalSource]
-    postings: Dict[str, List[Tuple[int, int]]]
-    doc_len: List[int]
+    term_freqs: Dict[str, List[Tuple[int, int]]]
+    doc_lens: List[int]
     avgdl: float
     n_chunks: int
 

@@ -15,7 +15,7 @@ from src.models import (
     StudentSearchResults,
 )
 from src.retriever import retrieve
-from src.generator import AnswerGenerator, format_context
+from src.generator import AnswerGenerator
 
 
 def _get_index(out_dir: str = "data/processed") -> BM25Index:
@@ -54,7 +54,7 @@ def search(
     if k == 0 or not str(query).strip():
         return
     bm25_index = _get_index(index_dir)
-    for source, _ in retrieve(bm25_index, str(query), top_k=k):
+    for source in retrieve(bm25_index, str(query), top_k=k):
         print(
             f"{source.file_path} "
             f"[{source.first_character_index}:{source.last_character_index}]"
@@ -83,7 +83,7 @@ def search_dataset(
         if k > 0 and item.question.strip():
             sources = [
                 src
-                for src, _ in retrieve(bm25_index, item.question, top_k=k)
+                for src in retrieve(bm25_index, item.question, top_k=k)
             ]
         results.append(
             MinimalSearchResults(
@@ -107,7 +107,7 @@ def answer(query: str, k: int = 5, index_dir: str = "data/processed") -> None:
     if k == 0 or not str(query).strip():
         return
     bm25_index = _get_index(index_dir)
-    sources = [src for src, _ in retrieve(bm25_index, str(query), k)]
+    sources = [src for src in retrieve(bm25_index, str(query), k)]
     print(AnswerGenerator().generate(str(query), sources))
 
 
