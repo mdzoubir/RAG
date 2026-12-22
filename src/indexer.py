@@ -50,8 +50,7 @@ def tokenizer(text: str) -> List[str]:
     return tokens
 
 
-def build_index(root: str, max_size: int = 2000
-                ) -> BM25Index:
+def build_index(root: str, max_size: int = 2000) -> BM25Index:
     chunks = build_corpus(root, max_size)
     sources: List[MinimalSource] = []
     doc_lens = []
