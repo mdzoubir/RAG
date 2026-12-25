@@ -14,7 +14,8 @@ from src.models import (
     RagDataset,
     StudentSearchResults,
 )
-from src.retriever import retrieve
+from src.retriever import bm25_scores, retrieve
+from src.generate import AnswerGenerator
 
 
 def _get_index(out_dir: str = "data/processed") -> BM25Index:
@@ -75,7 +76,6 @@ def search_dataset(
             dataset = RagDataset.model_validate_json(f.read())
     except Exception as e:
         raise ValueError(f"Failed to load dataset: {e}")
-
     results = []
     for item in tqdm(dataset.rag_questions, desc="Searching"):
         sources: List[MinimalSource] = []
@@ -100,6 +100,41 @@ def search_dataset(
     print(f"Saved student_search_results to {out_path}")
 
 
+def answer(
+    question: str,
+    k: int = 5,
+    index_dir: str = "data/processed"
+) -> None:
+    if k < 0:
+        raise ValueError("k must be >= 0")
+    if k == 0 or not str(question).strip():
+        return
+    bm25_index = _get_index(index_dir)
+    sources = [src for src in retrieve(bm25_index, str(question), top_k=k)]
+    context = format_context(sources, max_chars=float("inf"))
+    answer = AnswerGenerator().generate(
+        question=question,
+        context=context
+    )
+    print(answer)
+
+def format_context(
+        sources: List[MinimalSource], max_chars: int) -> str:
+    content = ""
+    for i, source in enumerate(sources, start=1):
+        if len(content) >= max_chars:
+            break
+        try:
+            with open(source.file_path, "r", encoding="utf-8") as f:
+                s = f.read()[
+                    source.first_character_index:source.last_character_index]
+                content += (
+                    f"Source {i}: \n file: {source.file_path} \n{s} \n\n")
+        except Exception:
+            pass
+    return content[:max_chars if max_chars < len(content) else len(content)]
+
+
 if __name__ == "__main__":
     try:
         fire.Fire(
@@ -107,6 +142,7 @@ if __name__ == "__main__":
                 "index": index,
                 "search": search,
                 "search_dataset": search_dataset,
+                "answer": answer
             }
         )
     except Exception as e:

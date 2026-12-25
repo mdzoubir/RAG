@@ -1,4 +1,4 @@
-QUESTION = How to configure the OpenAI server?
+QUESTION = What activation formats does the fused batched MoE layer return in vLLM?
 
 UNANSWERED_DOCS_QUESTIONS = data/datasets/UnansweredQuestions/dataset_docs_public.json
 UNANSWERED_CODE_QUESTIONS = data/datasets/UnansweredQuestions/dataset_code_public.json
@@ -52,6 +52,10 @@ moulinette_code:
 moulinette: moulinette_docs moulinette_code
 
 search_dataset: search_docs_dataset search_code_dataset
+
+answer:
+	uv run python -m src answer "$(QUESTION)" --k $(K)
+
 
 clean:
 	rm -rf .venv
