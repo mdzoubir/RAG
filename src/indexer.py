@@ -61,7 +61,7 @@ def build_index(root: str, max_size: int = 2000) -> BM25Index:
             desc="Tokenizing",
             unit=" chunk"
     ):
-        tokens = tokenizer(text)
+        tokens = tokenizer((source.file_path) * 3 + " " + text)
         sources.append(source)
         doc_lens.append(len(tokens))
         freqs = Counter(tokens)

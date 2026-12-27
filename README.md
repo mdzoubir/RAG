@@ -1,211 +1,166 @@
-# Moulinette
+*This project has been created as part of the 42 curriculum by mzoubir.*
 
+# RAG against the machine
 
+## Description
 
-Evaluation system for RAG submissions. Validates your search results and calculates recall metrics.
+This project is a Retrieval-Augmented Generation (RAG) system that answers questions about the vLLM codebase (version 0.10.1). It indexes the repository, retrieves the snippets most relevant to a question with BM25, and passes them to a small local model, `Qwen/Qwen3-0.6B`, which writes an answer based on that context.
 
+The goal is to find the right source locations (file path and character range) and to measure retrieval quality with recall@k.
 
+## Instructions
 
-## Usage
+### Requirements
 
+- Python 3.10 or later
+- [uv](https://docs.astral.sh/uv/)
+- Enough free disk space for PyTorch and the model weights (several GB)
 
-
-This attachment ships precompiled standalone binaries (`moulinette-ubuntu`, `moulinette-fedora`). There is nothing to install and no Python environment to set up. Pick the binary for your OS, rename it to `moulinette`, and make it executable:
-
-
+### Installation
 
 ```bash
-
-# Ubuntu / Debian:
-mv moulinette-ubuntu moulinette
-# Fedora:
-# mv moulinette-fedora moulinette
-chmod +x moulinette
-
-./moulinette <command> [arguments]
-
+make install        # runs uv sync
 ```
 
+Put the vLLM repository in `data/raw/` and the question datasets in `data/datasets/`.
 
-## CLI Commands
+### Makefile rules
 
+| Rule | Action |
+|------|--------|
+| `make index` | Build the BM25 index in `data/processed/` |
+| `make search` | Search a sample question |
+| `make search_dataset` | Run retrieval on the docs and code datasets |
+| `make moulinette` | Score the results (the `moulinette` binary must be at the root) |
+| `make answer` | Answer a sample question |
+| `make answer_dataset` | Generate answers for the docs dataset |
+| `make lint` | Run flake8 and mypy |
+| `make debug` | Start the program with pdb |
+| `make clean` | Remove the virtual environment and caches |
 
-
-### evaluate_student_search_results
-
-
-
-Evaluate your search results against the ground truth dataset.
-
-
-
-```bash
-
-./moulinette evaluate_student_search_results \
-
-    <student_results_path> \
-
-    <dataset_path> \
-
-    [--k K] \
-
-    [--max_context_length MAX_LENGTH]
+## System architecture
 
 ```
+data/raw ──> chunker ──> indexer ──> data/processed/chunks.json
+                                              │
+question ──> tokenizer ──> retriever (BM25) <─┘
+                                  │
+                           top-k source spans
+                                  │
+                     context builder ──> Qwen3-0.6B ──> answer
+```
 
+| File | Role |
+|------|------|
+| `src/chunker.py` | Splits files into chunks with character offsets |
+| `src/indexer.py` | Reads files, tokenizes chunks, builds, saves and loads the index |
+| `src/retriever.py` | Ranks chunks with BM25 |
+| `src/generate.py` | Loads the model and generates answers |
+| `src/models.py` | Pydantic models exchanged between the stages |
+| `src/__main__.py` | Command-line interface (Python Fire) |
 
+## Chunking strategy
 
+Only `.py`, `.md` and `.txt` files are indexed. Each chunk keeps its file path and its start and end character positions.
 
-**Arguments:**
+- **Python files:** the file is parsed with `ast`, and a new chunk starts at each top-level function or class.
+- **Markdown and text files:** a new chunk starts at each heading. Lines starting with `#` inside fenced code blocks are ignored.
 
-| Argument | Type | Default | Description |
+A section longer than the maximum size is cut at the last newline that fits, or at the size limit if there is no newline. The maximum size is set with `--max_chunk_size` (default and upper limit: 2000 characters).
 
-|----------|------|---------|-------------|
+## Retrieval method
 
-| `student_results_path` | str | required | Path to student search results JSON |
+Retrieval uses **BM25** on an inverted index (`term -> [(chunk_id, frequency)]`).
 
-| `dataset_path` | str | required | Path to ground truth dataset JSON |
+**Tokenization:** text is split into alphanumeric words and lowercased. Identifiers are also split into their parts, so `getUserName` produces `getusername`, `get`, `user` and `name`. This lets a question match both the exact identifier and plain words. The file path is tokenized together with the chunk text.
 
-| `--k` | int | 10 | Maximum number of sources per question |
+**Ranking:** for each distinct query term, the score combines:
 
-| `--max_context_length` | int | 2000 | Maximum context length per source |
+- **IDF:** rare terms weigh more than common ones.
+- **Term frequency,** with saturation controlled by `k1 = 1.5`.
+- **Length normalization,** controlled by `b = 0.75`, so long chunks are not favoured just for being long.
 
+The `k` highest-scoring chunks are returned.
 
+## Answer generation
 
-**Example:**
+The text of the retrieved spans is read back from the files and joined into a context with a fixed character budget. The system prompt asks the model to answer only from this context, to be concise, and to say when it does not know. Decoding is greedy (`do_sample=False`), so the same input gives the same output.
+
+## Performance analysis
+
+Measured with the moulinette on the public datasets, with `k = 10` and a chunk size of 2000.
+
+| Dataset | Recall@1 | Recall@3 | Recall@5 | Recall@10 | Required Recall@5 |
+|---------|----------|----------|----------|-----------|-------------------|
+| Docs (100 questions) | 61.0% | 75.0% | 82.0% | 86.0% | 80% |
+| Code (99 questions) | 48.5% | 71.7% | 79.8% | 86.9% | 50% |
+
+An earlier version scored 81.0% on docs and 66.7% on code at recall@5, so the later changes mostly helped code retrieval.
+
+| Step | Observed |
+|------|----------|
+| Indexing | 1965 files and 18983 chunks, well under the 5-minute limit |
+| Searching 100 questions | about 3 seconds in the search loop |
+
+Answer generation runs on the model and is much slower than retrieval, especially on a CPU.
+
+## Design decisions
+
+- **BM25 over TF-IDF:** it limits the effect of repeated terms and accounts for chunk length.
+- **Separate chunkers:** code and documentation have different natural boundaries.
+- **Index stored as JSON:** it is validated by a Pydantic model on load and easy to inspect.
+- **Text not stored in the index:** only offsets are saved, and the text is read from the source files when an answer is generated.
+- **Model loaded once per dataset run:** it is reused for every question.
+
+## Challenges faced
+
+| Challenge | Solution |
+|-----------|----------|
+| Questions use plain words while code uses identifiers | Index both whole identifiers and their parts |
+| Makefile commands read and wrote different folders | Define the results folder once in a variable |
+
+## Example usage
 
 ```bash
+# Build the index
+uv run python -m src index --max_chunk_size 2000
 
-./moulinette evaluate_student_search_results \
+# Search one question
+uv run python -m src search "How to configure the OpenAI server?" --k 5
 
-    ../data/output/search_results/dataset_code_public.json \
-
-    ../data/datasets/AnsweredQuestions/dataset_code_public.json \
-
+# Search a whole dataset
+uv run python -m src search_dataset \
+    --dataset_path data/datasets/UnansweredQuestions/dataset_docs_public.json \
     --k 10 \
+    --save_directory data/output/search_results/UnansweredQuestions
 
-    --max_context_length 2000
+# Answer one question
+uv run python -m src answer "How to configure the OpenAI server?" --k 5
 
+# Answer a whole dataset
+uv run python -m src answer_dataset \
+    --student_search_results_path data/output/search_results/UnansweredQuestions/dataset_docs_public.json \
+    --save_directory data/output/search_results_and_answer/UnansweredQuestions
+
+# Measure recall@k
+uv run python -m src evaluate \
+    --student_search_results_path data/output/search_results/UnansweredQuestions/dataset_docs_public.json \
+    --dataset_path data/datasets/AnsweredQuestions/dataset_docs_public.json
 ```
 
+## Resources
 
+- [Okapi BM25](https://en.wikipedia.org/wiki/Okapi_BM25)
+- [Retrieval-Augmented Generation paper (Lewis et al., 2020)](https://arxiv.org/abs/2005.11401)
+- [Python `ast` module](https://docs.python.org/3/library/ast.html)
+- [Pydantic documentation](https://docs.pydantic.dev/)
+- [Python Fire](https://github.com/google/python-fire)
+- [Qwen3-0.6B model card](https://huggingface.co/Qwen/Qwen3-0.6B)
+- [vLLM](https://github.com/vllm-project/vllm)
 
-**Output:**
+### Use of AI
 
-- Validates student data format
+An AI assistant (Claude) was used to:
 
-- Calculates Recall@1, Recall@3, Recall@5, Recall@10
-
-- Returns `True` if Recall@5 >= 50%, `False` otherwise
-
-
-
-
-### evaluate_student_answers
-
-
-
-Evaluate your generated answers (not yet implemented).
-
-
-
-```bash
-
-./moulinette evaluate_student_answers <student_answer_path>
-
-```
-
-
-
-## Pass Criteria
-
-
-| Dataset | Metric | Threshold |
-
-|---------|--------|-----------|
-
-| Code | Recall@5 | >= 50% |
-
-| Docs | Recall@5 | >= 80% |
-
-
-
-## Input File Formats
-
-
-
-### Your Search Results (`student_results_path`)
-
-```json
-
-{
-
-  "search_results": [
-
-    {
-
-      "question_id": "uuid",
-
-      "question": "What is the question text?",
-
-      "retrieved_sources": [
-
-        {
-
-          "file_path": "data/raw/vllm-0.10.1/path/to/file",
-
-          "first_character_index": 0,
-
-          "last_character_index": 500
-
-        }
-
-      ]
-
-    }
-
-  ],
-
-  "k": 10
-
-}
-
-```
-
-
-
-### Ground Truth Dataset (`dataset_path`)
-
-```json
-
-{
-
-  "rag_questions": [
-
-    {
-
-      "question_id": "uuid",
-
-      "question": "What is...",
-
-      "answer": "The answer is...",
-
-      "sources": [
-
-        {
-
-          "file_path": "data/raw/vllm-0.10.1/path/to/file",
-
-          "first_character_index": 0,
-
-          "last_character_index": 500
-
-        }
-
-      ]
-
-    }
-
-  ]
-
-}
+- suggest fixes and ways to improve recall;
+- draft this README, which I then reviewed.

@@ -31,10 +31,10 @@ class AnswerGenerator:
         with torch.no_grad():
             output_ids = self.model.generate(
                 **model_inputs,
-                max_new_tokens=200,
+                max_new_tokens=100,
                 do_sample=False
             )[0]
         answer = self.tokenizer.decode(
             output_ids[tokens_len:], skip_special_tokens=True
         )
-        return answer.strip()
+        return str(answer).strip()
